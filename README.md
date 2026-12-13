@@ -1,46 +1,47 @@
-# URL Shortener
 
-A simple URL Shortener REST API built using **Node.js** and **Express.js**. It generates unique 6-character alphanumeric short codes for long URLs and redirects users to their original destinations.
+# LinkShort - URL Shortener API
+
+LinkShort is a URL Shortener API built using **Node.js and Express.js**. It converts long URLs into short, shareable links and provides REST APIs to manage them.
 
 ## Features
 
-- Create short URLs from original URLs.
-- Generate random 6-character alphanumeric codes.
-- Redirect users using short codes.
-- Retrieve all stored shortened URLs.
-- Retrieve details of a specific shortened URL.
-- Validate submitted URLs.
-- Prevent duplicate short codes.
-- Handle invalid URLs and unknown short codes.
+- Create short URLs with automatically generated codes.
+- Create custom aliases for short URLs.
+- Retrieve all shortened URLs.
+- Retrieve a specific short URL using its code.
+- Update the original URL.
+- Delete shortened URLs.
+- Redirect short URLs to their original destinations.
+- Set optional expiration dates for shortened URLs.
+- Return `410 Gone` when an expired short URL is accessed.
+- Validate URLs and custom aliases.
+- Handle errors with appropriate HTTP status codes.
+- Log HTTP methods, request paths, status codes, and response times.
 
 ## Tech Stack
 
 - Node.js
 - Express.js
 - JavaScript
-- Thunder Client / Postman
+- Postman
 
 ## Project Structure
 
 ```text
 url_shortner1/
-│
 ├── src/
 │   ├── controllers/
 │   │   └── linkController.js
-│   │
 │   ├── data/
 │   │   └── linkStore.js
-│   │
+│   ├── middleware/
+│   │   └── logger.js
 │   ├── routes/
 │   │   ├── linkRoutes.js
 │   │   └── redirectRoutes.js
-│   │
 │   ├── utils/
 │   │   └── makeCode.js
-│   │
 │   └── app.js
-│
 ├── .gitignore
 ├── package.json
 ├── package-lock.json
@@ -50,31 +51,28 @@ url_shortner1/
 
 ## Installation and Setup
 
-### 1. Clone the Repository
+### 1. Clone the repository
 
 ```bash
 git clone <your-repository-url>
+```
+
+### 2. Navigate to the project directory
+
+```bash
 cd url_shortner1
 ```
 
-### 2. Install Dependencies
+### 3. Install dependencies
 
 ```bash
 npm install
 ```
 
-### 3. Run the Application
-
-For development:
+### 4. Start the server
 
 ```bash
-npm run dev
-```
-
-Or use:
-
-```bash
-npm start
+node server.js
 ```
 
 The server runs at:
@@ -87,13 +85,10 @@ http://localhost:3000
 
 ### 1. Create a Short URL
 
-**Method:** `POST`
+- **Method:** `POST`
+- **Endpoint:** `/api/links`
 
-**Endpoint:** `/api/links`
-
-Creates a shortened URL using the original URL provided in the request body.
-
-**Request Body:**
+Request body:
 
 ```json
 {
@@ -101,97 +96,161 @@ Creates a shortened URL using the original URL provided in the request body.
 }
 ```
 
-**Success Response:** `201 Created`
+Create a short URL with a custom alias:
 
 ```json
 {
-  "code": "Jp61Pv",
   "url": "https://www.google.com",
-  "createdAt": "2026-12-09T08:00:00.000Z"
+  "alias": "google"
 }
 ```
 
-### 2. Get All Shortened URLs
+Create a short URL with an expiration date:
 
-**Method:** `GET`
-
-**Endpoint:** `/api/links`
-
-Returns all shortened URLs stored in the application.
-
-### 3. Redirect to Original URL
-
-**Method:** `GET`
-
-**Endpoint:** `/:code`
-
-Redirects the user to the original URL associated with the provided short code.
-
-**Example:**
-
-```text
-http://localhost:3000/Jp61Pv
+```json
+{
+  "url": "https://www.google.com",
+  "alias": "google",
+  "expiresAt": "2027-01-01T00:00:00.000Z"
+}
 ```
 
-If the code exists, the user is redirected to the original URL.
+**Success Response:** `201 Created`
 
-If the code does not exist, the API returns `404 Not Found`.
+### 2. Get All Short URLs
 
-### 4. Get Short URL Details
+- **Method:** `GET`
+- **Endpoint:** `/api/links`
 
-**Method:** `GET`
-
-**Endpoint:** `/details/:code`
-
-Retrieves the details of a specific shortened URL without redirecting.
-
-**Example:**
-
-```text
-http://localhost:3000/details/Jp61Pv
-```
+Returns all shortened URLs.
 
 **Success Response:** `200 OK`
 
+### 3. Get a Specific Short URL
+
+- **Method:** `GET`
+- **Endpoint:** `/api/links/:code`
+
+Example:
+
+```text
+GET /api/links/google
+```
+
+Returns the details of the specified short URL.
+
+**Success Response:** `200 OK`
+
+### 4. Update a Short URL
+
+- **Method:** `PUT`
+- **Endpoint:** `/api/links/:code`
+
+Request body:
+
 ```json
 {
-  "code": "Jp61Pv",
-  "url": "https://www.google.com",
-  "createdAt": "2026-12-09T08:00:00.000Z"
+  "url": "https://www.youtube.com"
 }
 ```
 
-If the code does not exist, the API returns `404 Not Found`.
+Updates the original destination of the specified short URL.
+
+**Success Response:** `200 OK`
+
+### 5. Delete a Short URL
+
+- **Method:** `DELETE`
+- **Endpoint:** `/api/links/:code`
+
+Example:
+
+```text
+DELETE /api/links/google
+```
+
+Deletes the specified shortened URL.
+
+**Success Response:** `200 OK`
+
+### 6. Redirect to Original URL
+
+- **Method:** `GET`
+- **Endpoint:** `/:code`
+
+Example:
+
+```text
+GET /google
+```
+
+Redirects the user to the original URL associated with the short code.
+
+**Success Response:** `302 Found`
+
+If the short URL has expired, the API returns:
+
+**Response:** `410 Gone`
+
+## Validation and Error Handling
+
+The API uses appropriate HTTP status codes to handle errors.
+
+| Status Code | Description |
+|---|---|
+| `400 Bad Request` | Invalid URL, alias, or expiration date |
+| `404 Not Found` | Short URL does not exist |
+| `409 Conflict` | Custom alias is already taken |
+| `410 Gone` | Short URL has expired |
+
+### Custom Alias Rules
+
+- Must contain 3–20 characters.
+- Only letters, numbers, and hyphens are allowed.
+- Duplicate aliases are rejected.
+- Reserved aliases such as `api` and `details` cannot be used.
+
+## Logger Middleware
+
+A custom Express middleware logs information about every request:
+
+- HTTP request method
+- Requested URL path
+- HTTP response status code
+- Response time in milliseconds
+
+Example terminal output:
+
+```text
+POST /api/links 201 - 5ms
+GET /api/links 200 - 3ms
+GET /google 302 - 2ms
+```
 
 ## Testing
 
-The API can be tested using Thunder Client or Postman.
+All API endpoints and error scenarios are tested using **Postman**.
 
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/links` | Create a shortened URL |
-| GET | `/api/links` | Retrieve all shortened URLs |
-| GET | `/:code` | Redirect to the original URL |
-| GET | `/details/:code` | Retrieve details of a specific shortened URL |
+Test cases include:
 
-## How It Works
-
-1. The user submits a long URL through the POST endpoint.
-2. The backend validates the submitted URL.
-3. A unique 6-character alphanumeric code is generated.
-4. The short code and original URL are stored together.
-5. The user can retrieve all stored links through the GET endpoint.
-6. When someone accesses a short URL, the backend searches for the corresponding code.
-7. If a matching code is found, Express redirects the user to the original URL.
-8. Users can also retrieve individual URL details without triggering a redirect.
+- Creating short URLs.
+- Creating URLs with custom aliases.
+- Handling duplicate aliases.
+- Validating invalid URLs and aliases.
+- Retrieving existing and non-existing links.
+- Updating original URLs.
+- Deleting shortened URLs.
+- Redirecting to original destinations.
+- Handling expired short URLs.
+- Checking logger output.
 
 ## Data Storage
 
 This project currently uses an in-memory JavaScript array to store shortened URLs.
 
-**Note:** Since the data is stored in memory, all saved links are lost when the server restarts.
+**Note:** Data is temporary and will be lost whenever the server restarts.
 
 
 ---
 
-**Author:** Hardhik Shetty
+**Developed as part of the SkillMe Node.js Backend Development Internship.**
